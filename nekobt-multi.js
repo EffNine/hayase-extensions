@@ -21,7 +21,7 @@ export default new class NekoBTMulti {
     ep?.id && searchParams.append("episode_ids", ep.id.toString());
     options?.language && (searchParams.append("fansub_lang", options.language.toString()), searchParams.append("sub_lang", options.language.toString()));
     const high = ep?.tvdbId === tvdbEId;
-    exclusions = exclusions.map(e => e.toLowerCase());
+    exclusions = (exclusions || []).map(e => e.toLowerCase());
     const excl = resolution ? exclusions.concat(...QUALITIES.filter(q => q !== resolution).map(q => `${q}p`)) : exclusions;
     return (await this._fetch(fetch, searchParams)).results?.filter(({title}) => !excl.length || (title = title.toLowerCase(), !excl.some(ex => title.includes(ex)))).map(entry => ({
       title: entry.title,

@@ -8,15 +8,17 @@ function _parseItems(string) {
     titleMatch && (item.title = titleMatch[1]);
     const nzbnameMatch = itemString.match(/<newznab:attr name="nzbname" value="([^"]+)"\/>/);
     nzbnameMatch && (item.nzbname = nzbnameMatch[1]);
+    const filesMatch = itemString.match(/<newznab:attr name="files" value="([^"]+)"\/>/);
+    filesMatch && (item.files = Number(filesMatch[1]));
     items.push(item);
   }
   return items;
 }
 
-function _findByName(string, name) {
+function _findByName(string, name, files) {
   const items = _parseItems(string);
   const nameWithoutExt = name.replace(/\.[^.]+$/, "");
-  return (items.find(item => item.nzbname?.includes(name)) || items.find(item => item.title?.includes(name)) || items.find(item => item.nzbname?.includes(nameWithoutExt)) || items.find(item => item.title?.includes(nameWithoutExt)))?.link?.replaceAll("&amp;", "&");
+  return (items.find(item => item.nzbname?.includes(name) && item.files >= files) || items.find(item => item.title?.includes(name) && item.files >= files) || items.find(item => item.nzbname?.includes(nameWithoutExt) && item.files >= files) || items.find(item => item.title?.includes(nameWithoutExt) && item.files >= files))?.link?.replaceAll("&amp;", "&");
 }
 
 export default new class AmeNZB {
@@ -30,17 +32,18 @@ export default new class AmeNZB {
     if (enclosureMatch) return enclosureMatch[1].replaceAll("&amp;", "&");
     const stringSearch = new URLSearchParams({ apikey: options.ameapi, t: "search", q: name });
     const stringRes = await fetchFn(this.url + stringSearch.toString());
-    return stringRes.ok ? _findByName(await stringRes.text(), name) : void 0;
+    return stringRes.ok ? _findByName(await stringRes.text(), name, files.length) : void 0;
   }
   async single({hash, file, fetch: fetchFn}, options) {
     if (!navigator.onLine || !options?.ameapi) return;
     const search = new URLSearchParams({ apikey: options.ameapi, t: "search", info_hash: hash });
     const res = await fetchFn(this.url + search.toString());
     if (!res.ok) return;
-    if ((await res.text()).match(/<enclosure url="([^"]+)"[^>]*>/)) return;
+    const enclosureMatch = (await res.text()).match(/<enclosure url="([^"]+)"[^>]*>/);
+    if (enclosureMatch) return enclosureMatch[1].replaceAll("&amp;", "&");
     const stringSearch = new URLSearchParams({ apikey: options.ameapi, t: "search", q: file });
     const stringRes = await fetchFn(this.url + stringSearch.toString());
-    return stringRes.ok ? _findByName(await stringRes.text(), file) : void 0;
+    return stringRes.ok ? _findByName(await stringRes.text(), file, 1) : void 0;
   }
   async test() {
     try {
